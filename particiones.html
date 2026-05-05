@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de particiones de disco</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f9;
+        }
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        label {
+            display: block;
+            margin: 10px 0 5px;
+            font-weight: bold;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #007BFF;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .partition {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        .color-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 15px;
+        }
+        .progress-bar {
+            width: 100%;
+            background-color: #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 20px 0;
+            height: 40px;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+        .progress {
+            height: 100%;
+            display: flex;
+        }
+        .progress div {
+            height: 100%;
+            text-align: center;
+            color: #fff;
+            line-height: 40px;
+            font-size: 16px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+        .legend {
+            margin-top: 10px;
+            padding-top: 10px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+        .color-box {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Simulador de particiones de disco</h1>
+
+        <label for="diskSize">Selecciona el tamaño del disco (GB):</label>
+        <select id="diskSize">
+            <option value="">Elige un tamaño</option>
+            <option value="128">128 GB</option>
+            <option value="256">256 GB</option>
+            <option value="512">512 GB</option>
+            <option value="1024">1 TB</option>
+            <option value="2048">2 TB</option>
+        </select>
+
+        <label for="partitionName">Nombre de la partición:</label>
+        <input type="text" id="partitionName" placeholder="Introduce el nombre de la partición">
+
+        <label for="partitionSize">Tamaño de la partición (GB):</label>
+        <input type="number" id="partitionSize" placeholder="Introduce el tamaño">
+
+        <label for="fileSystem">Sistema de archivos:</label>
+        <select id="fileSystem">
+            <option value="">Elige un sistema de archivos</option>
+            <option value="NTFS">NTFS</option>
+            <option value="FAT32">FAT32</option>
+            <option value="ext4">ext4</option>
+            <option value="APFS">APFS</option>
+            <option value="exFAT">exFAT</option>
+        </select>
+
+        <button id="addPartitionBtn">Añadir partición</button>
+        <button onclick="resetPartitions()" style="background-color: #6c757d;">Reiniciar</button>
+
+        <h2>Resumen del disco</h2>
+        <p id="diskSummary">Tamaño total del disco: 0 GB | Espacio usado: 0 GB | Espacio libre: 0 GB</p>
+        <div class="progress-bar">
+            <div class="progress" id="progressBar"></div>
+        </div>
+        <div id="partitions"></div>
+    </div>
+
+    <script>
+        let diskSize = 0;
+        let partitions = [];
+        const colors = ["#ff5733", "#33a8ff", "#3357ff", "#f0ad4e", "#d9534f", "#5bc0de"];
+
+        function updateSummary() {
+            const usedSpace = partitions.reduce((total, p) => total + p.size, 0);
+            const freeSpace = diskSize - usedSpace;
+            document.getElementById("diskSummary").innerText = `Tamaño total del disco: ${diskSize} GB | Espacio usado: ${usedSpace} GB | Espacio libre: ${freeSpace} GB`;
+
+            const progressBar = document.getElementById("progressBar");
+            progressBar.innerHTML = ""; // Limpiar la barra de progreso
+
+            partitions.forEach((partition, index) => {
+                const partitionProgress = document.createElement("div");
+                partitionProgress.style.backgroundColor = colors[index % colors.length];
+                partitionProgress.style.width = `${(partition.size / diskSize) * 100}%`;
+                partitionProgress.style.textAlign = "center";
+                partitionProgress.style.lineHeight = "40px";
+                partitionProgress.style.color = "#fff";
+                partitionProgress.style.fontWeight = "bold";
+                partitionProgress.innerText = `${partition.name}: ${partition.size} GB`;
+                progressBar.appendChild(partitionProgress);
+
+                const partitionDiv = document.createElement("div");
+                partitionDiv.className = "partition";
+                partitionDiv.innerHTML = `
+                    <div class="color-indicator" style="background-color: ${colors[index % colors.length]}"></div>
+                    <div>
+                        <p><strong>Nombre:</strong> ${partition.name}</p>
+                        <p><strong>Tamaño:</strong> ${partition.size} GB (${((partition.size / diskSize) * 100).toFixed(2)}%)</p>
+                        <p><strong>Sistema de archivos:</strong> ${partition.fileSystem}</p>
+                    </div>
+                `;
+                document.getElementById("partitions").appendChild(partitionDiv);
+            });
+
+            if (freeSpace > 0) {
+                const freeDiv = document.createElement("div");
+                freeDiv.style.backgroundColor = "#e0e0e0";
+                freeDiv.style.width = `${(freeSpace / diskSize) * 100}%`;
+                freeDiv.innerText = `Espacio libre: ${freeSpace} GB`;
+                freeDiv.style.textAlign = "center";
+                freeDiv.style.lineHeight = "40px";
+                progressBar.appendChild(freeDiv);
+            }
+        }
+
+        function addPartition() {
+            const name = document.getElementById("partitionName").value;
+            const size = parseInt(document.getElementById("partitionSize").value);
+            const fileSystem = document.getElementById("fileSystem").value;
+
+            if (!diskSize) {
+                alert("Por favor, selecciona un tamaño de disco.");
+                return;
+            }
+
+            if (!name || !size || !fileSystem) {
+                alert("Por favor, completa todos los campos.");
+                return;
+            }
+
+            const usedSpace = partitions.reduce((total, p) => total + p.size, 0);
+
+            if (usedSpace + size > diskSize) {
+                alert("La partición excede el espacio disponible en el disco.");
+                return;
+            }
+
+            partitions.push({ name, size, fileSystem });
+
+            // Limpiar las particiones anteriores y actualizar
+            document.getElementById("partitions").innerHTML = "";
+            updateSummary();
+
+            // Limpiar los campos después de añadir
+            document.getElementById("partitionName").value = "";
+            document.getElementById("partitionSize").value = "";
+            document.getElementById("fileSystem").value = "";
+        }
+
+        function resetPartitions() {
+            diskSize = 0;
+            partitions = [];
+            document.getElementById("diskSize").value = "";
+            document.getElementById("partitions").innerHTML = "";
+            updateSummary();
+        }
+
+        document.getElementById("diskSize").addEventListener("change", (e) => {
+            diskSize = parseInt(e.target.value);
+            partitions = [];
+            document.getElementById("partitions").innerHTML = "";
+            updateSummary();
+        });
+
+        document.getElementById("addPartitionBtn").addEventListener("click", addPartition);
+    </script>
+</body>
+</html>
